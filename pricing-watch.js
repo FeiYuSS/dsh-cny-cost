@@ -6,8 +6,8 @@
  * be detected without parsing the rendered docs site:
  *
  * - `parsePricingFacts` extracts the priced model rows, the peak/off-peak rule,
- *   the model aliases, the Search/Fetch fees and the deduction rules into a
- *   canonical JSON object;
+ *   the model aliases, the Search/Fetch fees, the search/fetch billing note and
+ *   the deduction rules into a canonical JSON object;
  * - `evaluatePricingMarkdown` compares a new download with the last
  *   acknowledged snapshot and reports human-readable changes;
  * - `buildPricingUpdatePrompt` turns a pending change into the user message
@@ -24,6 +24,12 @@ export const DEFAULT_PRICING_URL = 'https://api-docs.deepseek.com/zh-cn/quick_st
 
 /** Where the agent should look for the official rule while updating. */
 export const PRICING_RULE_URL = 'https://api-docs.deepseek.com/zh-cn/quick_start/pricing/';
+
+/** CORS-friendly mirror the browser half polls (it cannot read the docs host). */
+export const PRICING_MIRROR_URL = 'https://raw.githubusercontent.com/FeiYuSS/dsh-cny-cost/main/pricing/official-zh.json';
+
+/** Heading of the Search/Fetch section: English and Chinese wording. */
+const TOOL_FEE_HEADING = /^##\s*.*(?:search|搜索)\s*(?:与|和|、|&|and|\/)?\s*(?:fetch|抓取)/i;
 
 const BUCKET_KEYS = ['inputCacheHit', 'inputCacheMiss', 'output'];
 const PERIOD_KEYS = ['idle', 'peak'];
@@ -121,6 +127,44 @@ function sectionText(markdown, headingPattern) {
   return body.join(' ').trim();
 }
 
+/**
+ * Prose paragraphs of one section: table rows, footnotes, anchors and the
+ * trailing `***` rule are dropped so that only the billing notes remain.
+ * Markdown links are reduced to their text so a moved docs link is not
+ * mistaken for a pricing change.
+ */
+function sectionProse(markdown, headingPattern) {
+  const lines = normalizeMarkdown(markdown).split('\n');
+  let start = -1;
+  for (let index = 0; index < lines.length; index += 1) {
+    if (headingPattern.test(lines[index])) {
+      start = index;
+      break;
+    }
+  }
+  if (start === -1) return '';
+  const body = [];
+  for (let index = start + 1; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (/^#{1,6}\s/.test(line) || line === '***') break;
+    if (line.startsWith('|') || /^<a\s/i.test(line) || /^\(\d+\)/.test(line)) continue;
+    body.push(line);
+  }
+  return body
+    .join(' ')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/[ \t]+/g, ' ')
+    .trim();
+}
+
+/** `search` / `fetch` for fee rows such as `Search API（文字）` or `Fetch API`. */
+function feeKeyOf(cell) {
+  const name = String(cell ?? '').trim().toLowerCase();
+  if (/^search\b/.test(name)) return 'search';
+  if (/^fetch\b/.test(name)) return 'fetch';
+  return null;
+}
+
 /** Normalize one bucket label or period label from a pricing row. */
 function matchLabel(matchers, text) {
   for (const [key, pattern] of matchers) {
@@ -166,7 +210,7 @@ export function parsePricingFacts(markdown) {
   if (header.length < 4) throw new Error('pricing markdown: unexpected model table header');
   const modelNames = header.slice(3).map(cleanModelName);
 
-  const facts = { currency: null, models: {}, peakRule: '', aliases: '', extras: {}, deduction: '' };
+  const facts = { currency: null, models: {}, peakRule: '', aliases: '', extras: {}, deduction: '', toolFeeRule: '' };
 
   for (const row of pricedTable.rows.slice(1)) {
     const first = row[0] ?? '';
@@ -202,14 +246,18 @@ export function parsePricingFacts(markdown) {
   for (const table of tables) {
     if (table === pricedTable) continue;
     const headerRow = table.rows[0]?.map((cell) => cell.trim().toLowerCase()) ?? [];
-    if (!headerRow.includes('api') || !headerRow.includes('价格') && !headerRow.includes('price')) continue;
+    const unitIndex = headerRow.findIndex((cell) => /计费单位|billing unit|unit/.test(cell));
+    const priceIndex = headerRow.findIndex((cell) => /价格|price/.test(cell));
     for (const row of table.rows.slice(1)) {
-      const name = (row[0] ?? '').trim();
-      const lower = name.toLowerCase();
-      if (lower !== 'search' && lower !== 'fetch') continue;
-      const price = parsePriceCell(row[2] ?? '');
+      const key = feeKeyOf(row[0] ?? '');
+      if (key === null) continue;
+      const price = parsePriceCell(row[priceIndex === -1 ? row.length - 1 : priceIndex] ?? '');
       if (price === null) continue;
-      facts.extras[lower] = { unit: (row[1] ?? '').trim(), price: price.value, currency: price.currency ?? facts.currency };
+      facts.extras[key] = {
+        unit: (row[unitIndex === -1 ? 1 : unitIndex] ?? '').trim(),
+        price: price.value,
+        currency: price.currency ?? facts.currency,
+      };
     }
   }
 
@@ -220,6 +268,7 @@ export function parsePricingFacts(markdown) {
   if (facts.peakRule === '') facts.peakRule = sectionText(markdown, /^##\s*.*(时段|peak|off-peak)/i);
   if (facts.aliases === '') facts.aliases = sectionText(markdown, /^##\s*.*(模型名|model names?)/i);
   facts.deduction = sectionText(markdown, /^##\s*.*(扣费|deduction|billing rules?)/i);
+  facts.toolFeeRule = sectionProse(markdown, TOOL_FEE_HEADING);
 
   return facts;
 }
@@ -327,6 +376,15 @@ export function diffPricingFacts(previous, next) {
   if ((previous.deduction ?? '') !== (next.deduction ?? '') && next.deduction !== '') {
     changes.push({ id: 'rule.deduction', kind: 'rule', text: '扣费规则说明有变化' });
   }
+  if ((previous.toolFeeRule ?? '') !== (next.toolFeeRule ?? '') && next.toolFeeRule !== '') {
+    changes.push({
+      id: 'rule.toolFee',
+      kind: 'rule',
+      from: previous.toolFeeRule ?? '',
+      to: next.toolFeeRule,
+      text: '搜索/抓取计费方式说明有变化',
+    });
+  }
 
   return { hasChanges: changes.length > 0, changes };
 }
@@ -400,9 +458,10 @@ export function buildPricingUpdatePrompt(options) {
     '',
     '## 背景',
     `插件 host 半侧的官方定价检查器在 ${checkedAt} 发现官方定价页内容有变化：`,
-    `- 机器可读来源：${sourceUrl}`,
+    `- 官方机器可读来源：${sourceUrl}`,
     `- 官方价格页：${PRICING_RULE_URL}`,
-    '- 当前插件内置快照：2026-11-10（logic.js 的 DEFAULT_RATE_DATE / DEFAULT_FAMILIES / DEFAULT_MODELS / DEFAULT_HOLIDAYS）',
+    `- 镜像地址：${PRICING_MIRROR_URL}`,
+    '- 当前插件内置快照：logic.js 的 DEFAULT_RATE_DATE / DEFAULT_FAMILIES / DEFAULT_MODELS / DEFAULT_HOLIDAYS',
   ];
   if (pluginDir) lines.push(`- 本机插件源码目录：${pluginDir}`);
   if (repoUrl) lines.push(`- 公开仓库：${repoUrl}`);
@@ -415,16 +474,19 @@ export function buildPricingUpdatePrompt(options) {
       lines.push(`  - 新：${change.to}`);
     }
   }
+  const cloneHint = repoUrl
+    ? `插件源码通常就在当前工作区的 dsh-cny-cost 目录（目录名可能是 dsh-token-cost）；若工作区没有源码，请先 git clone ${repoUrl}。`
+    : '插件源码通常就在当前工作区的 dsh-cny-cost 目录（目录名可能是 dsh-token-cost）。';
   lines.push(
     '',
     '## 任务',
-    '1. 打开上面的机器可读来源与官方价格页，逐项核对：模型列表与别名、缓存命中/未命中/输出单价、高峰/空闲时段规则、法定节假日、Search/Fetch 计费单位，以及任何计费方式变化。',
-    '2. 修改插件源码 logic.js：DEFAULT_RATE_DATE、DEFAULT_FAMILIES、DEFAULT_MODELS，节假日有变化时更新 DEFAULT_HOLIDAYS；若计费方式变化，同步调整 periodOf/bucketsOf/view 逻辑。',
-    '3. 更新 test/logic.test.mjs 的期望值，补充或修改覆盖新规则的用例；运行 npm run check，确认全部测试与 locale/包一致性检查通过。',
-    '4. 更新 README.md / README.en.md 的「计价依据」表格与维护说明、CHANGELOG.md 的变更条目。',
+    '1. 打开上面的官方来源，逐项核对：模型列表与别名、缓存命中/未命中/输出单价、高峰/空闲时段规则、法定节假日、Search/Fetch 计费单位，以及任何计费方式变化。',
+    '2. 修改插件源码 logic.js：DEFAULT_RATE_DATE、DEFAULT_FAMILIES、DEFAULT_MODELS，节假日有变化时更新 DEFAULT_HOLIDAYS；计费方式变化时同步调整 periodOf/bucketsOf/view 逻辑。',
+    '3. 更新 test/logic.test.mjs 的期望值并补充覆盖新规则的用例；运行 npm run check 确认全部测试与 locale/包一致性检查通过。',
+    '4. 更新 README.md / README.en.md 的「计价依据」与维护说明、CHANGELOG.md，并刷新 pricing/official-zh.json（node scripts/sync-pricing-mirror.mjs 后按需提交）。',
     '5. 汇报：改了哪些文件、新旧价格对照、测试结果。**在我说「发布」之前不要 git push，也不要发 npm。**',
     '',
-    '完成后请把「检测到的变化」与官方页面逐条对上，遇到无法确认的差异先来问我。',
+    cloneHint,
   );
   return lines.join('\n');
 }

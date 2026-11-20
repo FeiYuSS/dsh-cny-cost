@@ -20,7 +20,7 @@ Harness UI language.
 ## Pricing
 
 Source: <https://api-docs.deepseek.com/zh-cn/quick_start/pricing/> (built-in snapshot
-**2026-11-10**), CNY per million tokens.
+**2026-11-19**), CNY per million tokens.
 
 | Model | Input · cache hit (off-peak/peak) | Input · cache miss (off-peak/peak) | Output (off-peak/peak) |
 |---|---|---|---|
@@ -30,8 +30,11 @@ Source: <https://api-docs.deepseek.com/zh-cn/quick_start/pricing/> (built-in sna
 - **Peak**: Beijing time, Monday to Friday (PRC statutory holidays excluded), 09:00–12:00 and
   14:00–18:00; everything else is **off-peak** (half price).
 - Cost = cache-hit input + cache-miss input + output; cache writes are not priced by default
-  (`writePrice: 0`). Reasoning tokens are already part of output tokens. Search/Fetch per-request
-  fees are not token based and are not included.
+  (`writePrice: 0`). Reasoning tokens are already part of output tokens. Standalone Search API /
+  Fetch API calls are billed per successful request (5 CNY per 1,000) and are not included. Since
+  2026-11-18 12:00 Beijing time, model-triggered server-side search/web-fetch tool calls are no
+  longer billed separately; their results are appended to the context and billed as model tokens,
+  so they are already covered by this plugin.
 - Amounts are accumulated in integer nanoyuan (1 CNY = 1e9 nanoyuan); each request is classified
   by the completion timestamp recorded in the session log.
 - Prices and holidays are manual snapshots in `logic.js` (`DEFAULT_FAMILIES`,
@@ -108,7 +111,7 @@ keep their default values):
 - id: cny-cost
   name: dsh-cny-cost
   config:
-    rateDate: '2026-11-10'
+    rateDate: '2026-11-19'
     models:
       deepseek-flash: flash
       deepseek-v4-flash: flash

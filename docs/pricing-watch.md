@@ -60,8 +60,11 @@ pricing/official-zh.json（facts + hash + fetchedAt）
   只有内容变化才写文件。
 - `.github/workflows/pricing-mirror.yml`：每小时运行一次；`git diff` 无变化则不提交。
   提交信息固定为 `chore: sync DeepSeek official pricing snapshot`，便于审计。
-- 镜像文件只保存**结构化的计费事实**（模型价格、峰谷规则、别名、Search/Fetch、扣费说明）
-  和全文哈希，不保存官方文档全文。
+- 镜像文件只保存**结构化的计费事实**（模型价格、峰谷规则、别名、Search/Fetch 价格、
+  搜索/抓取计费说明、扣费说明）和全文哈希，不保存官方文档全文。
+- 费用表解析不依赖固定表头：按表头定位「计费单位 / 价格」列，费用行按 `Search` / `Fetch`
+  前缀匹配，因此 `Search API（文字）`、`Fetch API` 这类新写法与旧的 `Search` / `Fetch` 都
+  能解析；Search/Fetch 章节的说明文字另存为 `toolFeeRule`，用于报告计费方式变化。
 
 ### 4.2 浏览器端状态机
 
@@ -78,7 +81,8 @@ nextCheckAt
 
 - 首次运行：`baseline` 取插件内置快照（`PRICING_WATCH.BUNDLED`），不弹窗。
 - 每次检查：镜像 hash 与 baseline 相同 → 清空 pending；不同 → 用
-  `diffPricingFacts` 得出价格/模型/规则/费用变化，写入 pending 并在全局弹窗展示。
+  `diffPricingFacts` 得出价格/模型/规则/费用变化（含 `rule.toolFee`：搜索/抓取计费方式
+  说明变化），写入 pending 并在全局弹窗展示。
 - 用户点「忽略此次」→ 记录 `dismissedHash`，同一份官方内容不再打扰；
   官方再次变化（hash 变）会重新提示。
 - 用户点「新建会话并更新规则」→ 生成更新提示词 → 尝试
@@ -92,7 +96,7 @@ nextCheckAt
 
 `PRICING_WATCH.buildPrompt()` 生成的提示词包含：
 
-- 官方机器可读来源、官方价格页、本次镜像同步时间；
+- 官方机器可读来源、官方价格页、镜像地址、本次镜像同步时间；
 - 检测到的逐条变化（含新旧价格/规则文本）；
 - 明确任务：核对官方页面 → 修改 `logic.js` 的 `DEFAULT_RATE_DATE` /
   `DEFAULT_FAMILIES` / `DEFAULT_MODELS` / `DEFAULT_HOLIDAYS` → 更新测试与文档 →

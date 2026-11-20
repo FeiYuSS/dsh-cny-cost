@@ -12,7 +12,7 @@
  */
 
 /** Official pricing snapshot date shown in the detail panel. */
-export const DEFAULT_RATE_DATE = '2026-11-10';
+export const DEFAULT_RATE_DATE = '2026-11-19';
 
 /**
  * CNY per 1,000,000 tokens, from the official DeepSeek pricing page

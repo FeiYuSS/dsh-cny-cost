@@ -39,7 +39,10 @@ test('the committed pricing mirror is a valid extracted snapshot', () => {
     }
   }
   assert.equal(typeof mirror.facts.peakRule, 'string');
+  assert.equal(typeof mirror.facts.deduction, 'string');
+  assert.ok(mirror.facts.toolFeeRule.length > 0, 'the search/fetch billing note must be mirrored');
   assert.equal(mirror.facts.extras.search.price, 5);
+  assert.equal(mirror.facts.extras.fetch.price, 5);
 });
 
 test('the embedded snapshot is a well-formed baseline', () => {
@@ -72,9 +75,11 @@ test('the embedded diff matches the Node diff implementation', () => {
   const next = structuredClone(previous);
   next.models['deepseek-flash'].prices.output.peak = 10;
   next.extras.search.price = 6;
+  next.toolFeeRule = (next.toolFeeRule ?? '') + '；补充说明';
   const embeddedChanges = embedded.diffPricingFacts(previous, next);
   const nodeChanges = nodeDiff(previous, next);
   assert.equal(embeddedChanges.hasChanges, true);
+  assert.ok(embeddedChanges.changes.some((change) => change.id === 'rule.toolFee'));
   assert.deepEqual(
     embeddedChanges.changes.map((change) => change.text),
     nodeChanges.changes.map((change) => change.text),

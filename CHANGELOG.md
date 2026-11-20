@@ -6,6 +6,37 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+### Changed
+
+- Refreshed the bundled official pricing snapshot to **2026-11-19**
+  (`DEFAULT_RATE_DATE`); model prices, aliases and 2026 statutory holidays are
+  unchanged (CNY per million tokens):
+  - `deepseek-flash`: cache hit 0.02 / 0.04, cache miss 1 / 2, output 4 / 8;
+  - `deepseek-v4-pro`: cache hit 0.15 / 0.30, cache miss 4.5 / 9.0,
+    output 13.5 / 27.0.
+- Documented the Search/Fetch billing change: since 2026-11-18 12:00 Beijing
+  time, model-triggered server-side search/web-fetch tool calls are no longer
+  billed separately (results are billed as model tokens); standalone Search API
+  / Fetch API calls remain 5 CNY per 1,000 successful requests and stay outside
+  this plugin. UI notes and both READMEs were updated.
+- Re-synced `pricing/official-zh.json` and refreshed the browser baseline
+  embedded in `client.js`.
+
+### Fixed
+
+- The fee-table parser required the old `| API | 计费单位 | 价格 |` header and
+  exact `Search` / `Fetch` row labels. The new official page uses
+  `| 项目 | 计费单位 | 价格 |` and `Search API（文字）` / `Fetch API`, so both
+  fees silently disappeared and the watcher reported a false
+  “Search/Fetch fee removed” change. Columns are now located by header and row
+  labels by prefix, accepting both old and new wording.
+- The Search/Fetch section notes are now captured as a `toolFeeRule` fact and
+  diffed as `rule.toolFee`, so billing-method changes (such as the 2026-11-18
+  rule) surface as rule changes instead of unspecified document updates.
+- The Host-side update prompt no longer hard-codes the bundled snapshot date
+  and now names the mirror and the snapshot refresh step, matching the browser
+  prompt.
+
 ## [0.2.0] - 2026-11-11
 
 ### Added

@@ -127,7 +127,7 @@ test('model aliases and nanoyuan prices match the official table', () => {
 });
 
 test('normalizeConfig fills defaults and rejects malformed input', () => {
-  assert.equal(cfg.rateDate, '2026-11-10');
+  assert.equal(cfg.rateDate, '2026-11-19');
   assert.deepEqual(cfg.models, {
     'deepseek-flash': 'flash',
     'deepseek-v4-flash': 'flash',
@@ -190,7 +190,7 @@ test('a settled attempt is priced at its own period and model', () => {
 
   const view = viewTokenCost(state, cfg);
   validateTokenCostView(view);
-  assert.equal(view.rateDate, '2026-11-10');
+  assert.equal(view.rateDate, '2026-11-19');
   assert.equal(view.totals.costNano, 1_812_000);
   assert.equal(view.rates.length, 2);
 });
