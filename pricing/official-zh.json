@@ -1,8 +1,8 @@
 {
   "version": 1,
   "sourceUrl": "https://api-docs.deepseek.com/zh-cn/quick_start/pricing.md",
-  "fetchedAt": "2026-12-14T15:52:19.660Z",
-  "hash": "8d8d999d3e6ee66789f9c9c4b5c22ac6cdfb89de2cc6baa479386d1fc60a22d7",
+  "fetchedAt": "2026-12-25T14:55:40.920Z",
+  "hash": "04ff0c2dcbb2166402770ca1f335c79bc89bb53378cf9a6a9cf718113cecb616",
   "facts": {
     "currency": "CNY",
     "models": {
@@ -56,6 +56,6 @@
       }
     },
     "deduction": "模型调用费用 = token 消耗量 × 模型单价；Search API 与 Fetch API 按上表价格按次计费。对应的费用将直接从充值余额或赠送余额中进行扣减。 当充值余额与赠送余额同时存在时，优先扣减赠送余额。 产品价格可能发生变动，DeepSeek 保留修改价格的权利。请您依据实际用量按需充值，定期查看此页面以获知最新价格信息。",
-    "toolFeeRule": "Search 与 Fetch API 按次计费。 计费规则见 网页搜索与抓取。 自北京时间 2026 年 11 月 18 日 12:00 起，调用模型时触发的服务端搜索、网页抓取，其工具调用本身不再计费；工具返回的结果会拼接到模型上下文中参与推理，按模型 Token 用量计费。使用以下接口时会触发服务端搜索：联网工具、Anthropic API 的 `web_search` 工具、Responses API 的 `web_search` 工具。"
+    "toolFeeRule": "Search 与 Fetch API 按次计费。 计费规则见 网页搜索 与 网页抓取。 自北京时间 2026 年 11 月 18 日 12:00 起，调用模型时触发的服务端搜索、网页抓取，其工具调用本身不再计费；工具返回的结果会拼接到模型上下文中参与推理，按模型 Token 用量计费。使用以下接口时会触发服务端搜索：联网工具、Anthropic API 的 `web_search` 工具、Responses API 的 `web_search` 工具。"
   }
 }
