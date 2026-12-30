@@ -20,12 +20,16 @@ Harness UI language.
 ## Pricing
 
 Source: <https://api-docs.deepseek.com/zh-cn/quick_start/pricing/> (built-in snapshot
-**2026-11-19**), CNY per million tokens.
+**2026-12-14**), CNY per million tokens.
 
 | Model | Input · cache hit (off-peak/peak) | Input · cache miss (off-peak/peak) | Output (off-peak/peak) |
 |---|---|---|---|
 | `deepseek-flash` (also `deepseek-v4-flash`, `deepseek-v4-flash-vision-exp`) | 0.02 / 0.04 | 1 / 2 | 4 / 8 |
 | `deepseek-v4-pro` | 0.15 / 0.30 | 4.5 / 9.0 | 13.5 / 27.0 |
+
+- `deepseek-flash` is currently served by **DeepSeek-V4.1-Flash-1214**
+  (2026-12-14 snapshot); the legacy aliases `deepseek-v4-flash` and
+  `deepseek-v4-flash-vision-exp` remain callable and are billed at Flash prices.
 
 - **Peak**: Beijing time, Monday to Friday (PRC statutory holidays excluded), 09:00–12:00 and
   14:00–18:00; everything else is **off-peak** (half price).
@@ -39,7 +43,10 @@ Source: <https://api-docs.deepseek.com/zh-cn/quick_start/pricing/> (built-in sna
   by the completion timestamp recorded in the session log.
 - Prices and holidays are manual snapshots in `logic.js` (`DEFAULT_FAMILIES`,
   `DEFAULT_HOLIDAYS`) and must be refreshed when DeepSeek changes prices or publishes the next
-  year's holiday schedule. Configured prices are stored at 0.001 CNY/M resolution; finer prices
+  year's holiday schedule. When prices, model versions/aliases or billing notes change, first run
+  `node scripts/sync-pricing-mirror.mjs` to refresh `pricing/official-zh.json`, then mirror the
+  new facts in the embedded `client.js` baseline, the table above, tests and `CHANGELOG.md`, and
+  run `npm run check`. Configured prices are stored at 0.001 CNY/M resolution; finer prices
   are rejected instead of silently rounded.
 
 ## Official pricing auto-check (optional, on by default)
@@ -57,7 +64,9 @@ an update session when it did:
   prepared prompt: the agent reviews the official page, updates `logic.js` defaults
   (prices, holidays, model aliases), tests and docs, then reports back. It never publishes on its
   own.
-- **Settings tab.** Settings → Built-in plugins → “Token pricing” configures the automatic check,
+- **Settings page.** Settings → “Token pricing” (DSH 0.4 removed Settings → Built-in
+  plugins and its `settings.plugins.tab` slot, so the page is registered as a
+  `settings.section` entry, which 0.2.x / 0.3.x also render) configures the automatic check,
   the interval (1 hour – 30 days), a check-now button and a manual rule-update button, and shows
   the last/next check, the acknowledged snapshot, the mirror sync time and pending changes.
 - **Persistence.** Settings live in the browser's localStorage, per browser; nothing is written
@@ -111,7 +120,7 @@ keep their default values):
 - id: cny-cost
   name: dsh-cny-cost
   config:
-    rateDate: '2026-11-19'
+    rateDate: '2026-12-14'
     models:
       deepseek-flash: flash
       deepseek-v4-flash: flash
@@ -164,7 +173,7 @@ include unpriced non-official calls, but the cost only prices configured models.
 ## Development
 
 ```text
-npm test                  # node --test: pricing, fold logic, client module, mirror (34 tests)
+npm test                  # node --test: pricing, fold logic, client module, mirror (39 tests)
 npm run check:locale      # every t('key') exists in both locale blocks
 npm run check:package     # package name, patch row, loader id, exports, mirror/baseline
 npm run check             # all of the above

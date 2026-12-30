@@ -107,10 +107,14 @@ nextCheckAt
 
 DSH 没有全局 dialog/toast 服务，官方做法是组件化：
 
-- 全局弹窗挂在根 slot `shell.overlay`，用平台 seed 模块
-  `@deepseek-ai/dsh-client-ui-primitives` 的 `Modal` / `Button` / `Toast`
-  （以 `require` 的 try/catch 兜底，模块缺失时回退到只用 `--dsw-*` token 的自绘组件）。
-- 设置标签页挂在 `settings.plugins.tab`（设置 → 内置插件），标签名「Token 计价」。
+- 全局弹窗挂在根 slot `shell.overlay`，用平台组件包
+  `@deepseek-ai/dsh-client-ui-primitives/client` 的 `Modal` / `Button` / `Toast`
+  （DSH 0.4 把 ui-slots / ui-primitives / ui-dockkit 改成带 `immediately: true` 的动态插件包，
+  推荐说明符是 `<包名>/client`；插件优先 require `/client` 形式，失败再回退到裸包名，
+  两者都拿不到时回退到只用 `--dsw-*` token 的自绘组件）。
+- 设置页挂在 `settings.section`（设置 →「Token 计价」分区）。DSH 0.4 已删除
+  「设置 → 内置插件」及其 `settings.plugins.tab` slot，改挂 `settings.section` 在
+  0.2.x / 0.3.x 上同样有效。
   内容：自动检查开关、检查周期（数字 + 小时/天）、立即检查、手动发起规则更新、
   上次/下次检查、已确认快照、镜像同步时间、镜像地址、待确认变化列表，
   以及 CORS/镜像机制说明。

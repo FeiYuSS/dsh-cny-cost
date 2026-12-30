@@ -12,7 +12,7 @@
  */
 
 /** Official pricing snapshot date shown in the detail panel. */
-export const DEFAULT_RATE_DATE = '2026-11-19';
+export const DEFAULT_RATE_DATE = '2026-12-14';
 
 /**
  * CNY per 1,000,000 tokens, from the official DeepSeek pricing page
@@ -30,7 +30,11 @@ export const DEFAULT_FAMILIES = {
   },
 };
 
-/** Official model id (and still-callable alias) -> rate family. */
+/**
+ * Official model id (and still-callable alias) -> rate family.
+ * Since the 2026-12-14 snapshot, `deepseek-flash` is served by
+ * DeepSeek-V4.1-Flash-1214; the legacy aliases below still bill as Flash.
+ */
 export const DEFAULT_MODELS = {
   'deepseek-flash': 'flash',
   'deepseek-v4-flash': 'flash',
@@ -294,6 +298,15 @@ function lastStreamUsage(stream) {
   return undefined;
 }
 
+/** Whether a stream contains a chunk of the given type (host 0.4 uses `finish`). */
+function hasStreamChunk(stream, type) {
+  if (!Array.isArray(stream)) return false;
+  for (const record of stream) {
+    if (record && record.type === 'chunk' && record.chunk && record.chunk.type === type) return true;
+  }
+  return false;
+}
+
 /** The usage one settled model attempt reports, mirroring the host fold. */
 export function usageOf(event) {
   const data = event.data;
@@ -480,13 +493,19 @@ export function foldTokenCost(state, event, cfg) {
   const data = event.data ?? {};
   const buckets = bucketsOf(usage);
   const sameAttempt = state.last !== null && state.last.turn === data.turn && state.last.step === data.step;
-  if (sameAttempt && bucketsEqual(state.last.buckets, buckets)) return state;
+  // DSH 0.4 closes the replacement slot when a settled assistant/attempt
+  // stream carries a `finish` chunk, so the step's next attempt adds to the
+  // total instead of replacing this one. Mirrors the host tokenUsage fold.
+  const closesSlot = event.type === 'assistant/attempt' && hasStreamChunk(data.stream, 'finish');
+  if (sameAttempt && bucketsEqual(state.last.buckets, buckets)) {
+    return closesSlot ? { ...state, last: null } : state;
+  }
 
   const totals = cloneTotals(state.totals);
   if (sameAttempt) applySample(totals, state.last, -1);
   const sample = buildSample(state, event, data, buckets, cfg);
   applySample(totals, sample, 1);
-  return { ...state, last: sample, totals };
+  return { ...state, last: closesSlot ? null : sample, totals };
 }
 
 /** Per-turn cost state: one published record per completed turn. */
@@ -553,7 +572,10 @@ export function foldTurnCost(state, event, cfg) {
   const data = event.data ?? {};
   const buckets = bucketsOf(usage);
   const sameAttempt = state.last !== null && state.last.turn === data.turn && state.last.step === data.step;
-  if (sameAttempt && bucketsEqual(state.last.buckets, buckets)) return state;
+  const closesSlot = event.type === 'assistant/attempt' && hasStreamChunk(data.stream, 'finish');
+  if (sameAttempt && bucketsEqual(state.last.buckets, buckets)) {
+    return closesSlot ? { ...state, last: null } : state;
+  }
 
   let open = state.open;
   if (open !== null && open.turn !== data.turn) {
@@ -570,7 +592,7 @@ export function foldTurnCost(state, event, cfg) {
   if (sameAttempt) applySample(open.totals, state.last, -1);
   const sample = buildSample(state, event, data, buckets, cfg);
   applySample(open.totals, sample, 1);
-  return { ...state, last: sample, open };
+  return { ...state, last: closesSlot ? null : sample, open };
 }
 
 function periodView(period) {

@@ -23,7 +23,7 @@ const BASE_MARKDOWN = [
   '| 模型 | 模型 | 模型 | deepseek-flash(1) | deepseek-v4-pro |',
   '| --- | --- | --- | --- | --- |',
   '| BASE URL (OpenAI 格式) | BASE URL (OpenAI 格式) | BASE URL (OpenAI 格式) | <https://api.deepseek.com> | <https://api.deepseek.com> |',
-  '| 模型版本 | 模型版本 | 模型版本 | DeepSeek-V4.1-Flash-1017 | DeepSeek-V4-Pro-0813 |',
+  '| 模型版本 | 模型版本 | 模型版本 | DeepSeek-V4.1-Flash-1214 | DeepSeek-V4-Pro-0813 |',
   '| 价格(2) | 百万tokens输入 / （缓存命中） | 空闲时段 | 0.02元 | 0.15元 |',
   '| 价格(2) | 百万tokens输入 / （缓存命中） | 高峰时段 | 0.04元 | 0.30元 |',
   '| 价格(2) | 百万tokens输入 / （缓存未命中） | 空闲时段 | 1元 | 4.5元 |',
@@ -31,7 +31,7 @@ const BASE_MARKDOWN = [
   '| 价格(2) | 百万tokens输出 | 空闲时段 | 4元 | 13.5元 |',
   '| 价格(2) | 百万tokens输出 | 高峰时段 | 8元 | 27.0元 |',
   '',
-  '(1) 模型名请使用 `deepseek-flash`。旧模型名 `deepseek-v4-flash`、`deepseek-v4-flash-vision-exp` 仍可调用。',
+  '(1) 模型名请使用 `deepseek-flash`。该模型现已升级为 DeepSeek-V4.1-Flash-1214，调用方式保持不变。旧模型名 `deepseek-v4-flash`、`deepseek-v4-flash-vision-exp` 仍可调用，但对应模型已下线，请求由 DeepSeek-V4.1-Flash-1214 模型提供服务，并按 Flash 价格计费。',
   '',
   '(2) 空闲时段价格为高峰时段价格的一半。北京时间周一至周五（不含中国法定节假日）9:00 - 12:00、14:00 - 18:00 为高峰时段；其余时段为**空闲**（半价）。',
   '',
@@ -73,9 +73,10 @@ test('parses the priced model table, rules and fees', () => {
     output: { idle: 4, peak: 8 },
   });
   assert.equal(facts.models['deepseek-v4-pro'].prices.output.peak, 27);
-  assert.equal(facts.models['deepseek-flash'].version, 'DeepSeek-V4.1-Flash-1017');
+  assert.equal(facts.models['deepseek-flash'].version, 'DeepSeek-V4.1-Flash-1214');
   assert.match(facts.peakRule, /9:00 - 12:00/);
   assert.match(facts.aliases, /deepseek-v4-flash/);
+  assert.match(facts.aliases, /DeepSeek-V4\.1-Flash-1214/);
   assert.deepEqual(facts.extras.search, { unit: '每 1,000 次成功请求', price: 5, currency: 'CNY' });
   assert.deepEqual(facts.extras.fetch, { unit: '每 1,000 次成功请求', price: 5, currency: 'CNY' });
   assert.match(facts.toolFeeRule, /2026 年 11 月 18 日/);
@@ -129,6 +130,16 @@ test('a price change is reported with model, bucket, period, old and new value',
   assert.equal(price.to, 10);
   assert.match(price.text, /deepseek-flash · 输出 · 高峰/);
   assert.match(price.text, /8 元 → 10 元/);
+});
+
+test('a Flash model version change is reported with the model id', () => {
+  const baseline = evaluatePricingMarkdown(null, BASE_MARKDOWN).snapshot;
+  const changed = BASE_MARKDOWN.replace('DeepSeek-V4.1-Flash-1214', 'DeepSeek-V4.1-Flash-1215');
+  const result = evaluatePricingMarkdown(baseline, changed);
+  const version = result.changes.find((change) => change.id === 'version.deepseek-flash');
+  assert.ok(version, 'the Flash version change must be reported');
+  assert.equal(version.kind, 'model');
+  assert.match(version.text, /DeepSeek-V4\.1-Flash-1214 → DeepSeek-V4\.1-Flash-1215/);
 });
 
 test('model changes, peak rule changes and fee changes are all detected', () => {

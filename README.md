@@ -33,7 +33,7 @@ token 用量换算成**理论人民币成本**，并显示在三处：
 
 - **纯浏览器实现**：官方文档站不返回 CORS 头，网页无法直接读取 `api-docs.deepseek.com`（命令行工具不受影响）。仓库里的 GitHub Actions 每小时把官方 `pricing.md` 解析成 `pricing/official-zh.json` 静态快照，浏览器插件轮询 `raw.githubusercontent.com`（该域允许 CORS）。运行时没有自建服务，Host 半侧也没有新增接口。
 - **变化弹窗**：价格/规则与已确认快照不同时，用 DSH 通用组件样式弹出全局对话框，列出逐条变化。点「新建会话并更新规则」会新建会话并自动填入更新提示词：Agent 核对官方页面、修改 `logic.js` 的默认价格/节假日/模型别名、更新测试与文档，然后汇报；**不会自动发布**。
-- **设置标签页**：设置 → 内置插件 →「Token 计价」可配置自动检查开关、检查周期（1 小时–30 天）、立即检查、手动发起规则更新；同时显示上次/下次检查、已确认快照、镜像同步时间与待确认变化。
+- **设置页**：设置 →「Token 计价」分区（DSH 0.4 已移除「设置 → 内置插件」及其 `settings.plugins.tab` 插槽，插件改挂在 `settings.section`，在 0.2.x / 0.3.x 上同样显示为设置分区）可配置自动检查开关、检查周期（1 小时–30 天）、立即检查、手动发起规则更新；同时显示上次/下次检查、已确认快照、镜像同步时间与待确认变化。
 - **设置保存位置**：浏览器 localStorage（每个浏览器各自保存），不写入 profile 配置。
 - **延迟与维护**：镜像每小时同步一次，最多约 1 小时延迟；若镜像超过 7 天未更新，设置页会提示检查 GitHub Actions。官方改价后，需要按更新会话的产出发布新版本插件，已安装用户才会拿到新计价规则。
 
@@ -42,18 +42,23 @@ token 用量换算成**理论人民币成本**，并显示在三处：
 ## 计价依据
 
 官方文档「模型 & 价格」：<https://api-docs.deepseek.com/zh-cn/quick_start/pricing/>
-（内置快照日期 **2026-11-19**）。单位：元 / 百万 tokens。
+（内置快照日期 **2026-12-14**）。单位：元 / 百万 tokens。
 
 | 模型 | 输入·缓存命中（空闲/高峰） | 输入·缓存未命中（空闲/高峰） | 输出（空闲/高峰） |
 |---|---|---|---|
 | `deepseek-flash`（含 `deepseek-v4-flash`、`deepseek-v4-flash-vision-exp` 别名） | 0.02 / 0.04 | 1 / 2 | 4 / 8 |
 | `deepseek-v4-pro` | 0.15 / 0.30 | 4.5 / 9.0 | 13.5 / 27.0 |
 
+- `deepseek-flash` 当前由 **DeepSeek-V4.1-Flash-1214** 提供服务（2026-12-14 快照）；旧别名
+  `deepseek-v4-flash`、`deepseek-v4-flash-vision-exp` 仍可调用，并按 Flash 价格计费。
+
 - **高峰**：北京时间周一至周五（不含中国法定节假日）09:00–12:00、14:00–18:00；其余时段为**空闲**（半价）。
 - 内置 2026 年法定节假日表（国办发明电〔2025〕7号）。跨年或官方调整时请更新 `holidays` 配置。
-- 价格与节假日是**手工维护的快照**（`logic.js` 的 `DEFAULT_FAMILIES` / `DEFAULT_HOLIDAYS`，快照日期 2026-11-19）。
+- 价格与节假日是**手工维护的快照**（`logic.js` 的 `DEFAULT_FAMILIES` / `DEFAULT_HOLIDAYS`，快照日期 2026-12-14）。
   官方调价或发布新一年节假日安排后需要更新，建议至少每季度对照一次官方价格页；跨年后 `rateDate` 与
-  `holidays` 都应重新核对（2027 年节假日目前尚未内置）。
+  `holidays` 都应重新核对（2027 年节假日目前尚未内置）。官方调价、模型版本/别名或计费说明变化时，
+  先运行 `node scripts/sync-pricing-mirror.mjs` 刷新 `pricing/official-zh.json`，再同步 `client.js`
+  的内嵌快照、本节的模型与价格表、测试和 `CHANGELOG.md`，最后运行 `npm run check`。
 - 计费 = 命中输入 + 未命中输入 + 输出；缓存写入默认不计价（`writePrice: 0`）。
 - 推理 token 已包含在输出 tokens 中，不重复计算。
 - Search / Fetch：独立的 Search API / Fetch API 按成功请求次数计费（5 元 / 1,000 次），与 token 无关，不计入本插件。
@@ -118,7 +123,7 @@ C:\Users\you\src\dsh-cny-cost
 - id: cny-cost
   name: dsh-cny-cost
   config:
-    rateDate: '2026-11-19'
+    rateDate: '2026-12-14'
     models:
       deepseek-flash: flash
       deepseek-v4-flash: flash
@@ -163,7 +168,7 @@ C:\Users\you\src\dsh-cny-cost
 纯计价/折叠逻辑在 `logic.js`，不依赖任何包，可直接用 Node 测试：
 
 ```text
-npm test                      # node --test（计价/折叠/客户端模块/镜像校验，共 34 项）
+npm test                      # node --test（计价/折叠/客户端模块/镜像校验，共 39 项）
 npm run check:locale          # 校验 client.js 用到的文案键在中英文里都存在
 npm run check:package         # 校验包名、patch 行、loader id、exports、镜像与 client 基线一致
 npm run check                 # 以上全部

@@ -52,7 +52,10 @@ export async function apply(ctx, config) {
 
   await ctx.sessionProjections.register({
     key: 'deepseekTokenCost',
-    stateVersion: 1,
+    // v2 closes the replacement slot when a settled assistant/attempt stream
+    // carries a `finish` chunk (DSH 0.4 tokenUsage semantics), so checkpoints
+    // written by v1 are re-folded instead of reused.
+    stateVersion: 2,
     // The projection registry only calls `.parse` on these schemas; plain
     // validators keep this bundle dependency-free in a linked install.
     stateSchema: { parse: validateTokenCostState },
@@ -68,8 +71,9 @@ export async function apply(ctx, config) {
   await ctx.sessionProjections.register({
     key: 'deepseekTurnCost',
     // v2 records the closing Assistant message id so the chat action row can
-    // attach the per-turn cost pill to `conversation.chat.assistant-actions`.
-    stateVersion: 2,
+    // attach the per-turn cost pill to `conversation.chat.assistant-actions`;
+    // v3 mirrors the `finish` replacement-slot rule of DSH 0.4.
+    stateVersion: 3,
     stateSchema: { parse: validateTurnCostState },
     init: () => initTurnCost(),
     apply: (state, event) => foldTurnCost(state, event, cfg),

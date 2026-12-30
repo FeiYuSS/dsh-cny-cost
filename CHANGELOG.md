@@ -6,8 +6,33 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-30
+
 ### Changed
 
+- **DSH 0.4 compatibility.**
+  - The pricing-watch settings page moved from the removed
+    `settings.plugins.tab` slot (Settings → Built-in plugins) to a
+    `settings.section` entry (Settings → “Token pricing”), which 0.2.x and
+    0.3.x also render.
+  - The client now requires `@deepseek-ai/dsh-client-ui-primitives/client`
+    first (the 0.4 dynamic-package specifier) and falls back to the bare
+    package name, then to the local token-styled components.
+  - `engines.dsh` widened to `>=0.2.2-rc.1 <0.5.0`; verified against DSH
+    0.4.0-rc.2.
+  - The cost fold now closes the replacement slot when a settled
+    `assistant/attempt` stream carries a `finish` chunk, matching the DSH 0.4
+    host `tokenUsage` projection. Both projection `stateVersion` values were
+    raised (`deepseekTokenCost` 1 → 2, `deepseekTurnCost` 2 → 3) so older
+    checkpoints are re-folded instead of reused.
+- Refreshed the bundled official pricing snapshot to **2026-12-14**
+  (`DEFAULT_RATE_DATE`): `deepseek-flash` now serves
+  **DeepSeek-V4.1-Flash-1214**, with official alias wording updated. Model
+  prices, peak/off-peak windows, 2026 statutory holidays, and Search/Fetch
+  fees and billing rules are unchanged (the deduction wording already matches
+  the official page in the previous snapshot). Re-synced
+  `pricing/official-zh.json`, refreshed the browser baseline in `client.js`,
+  and added coverage for the Flash version and alias wording.
 - Refreshed the bundled official pricing snapshot to **2026-11-19**
   (`DEFAULT_RATE_DATE`); model prices, aliases and 2026 statutory holidays are
   unchanged (CNY per million tokens):

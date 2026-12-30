@@ -1039,7 +1039,7 @@ window.__ModuleLoader__.load({
       const PERIOD_LABELS = { idle: '空闲', peak: '高峰' };
 
       /** Snapshot of the official pricing the installed plugin was built from. */
-      const BUNDLED = {"hash":"2edd3db5e259ed124e18cfc925f9290aca5d9c3359a22590d3b73b40632ec94f","facts":{"currency":"CNY","models":{"deepseek-flash":{"prices":{"inputCacheHit":{"idle":0.02,"peak":0.04},"inputCacheMiss":{"idle":1,"peak":2},"output":{"idle":4,"peak":8}},"version":"DeepSeek-V4.1-Flash-1017"},"deepseek-v4-pro":{"prices":{"inputCacheHit":{"idle":0.15,"peak":0.3},"inputCacheMiss":{"idle":4.5,"peak":9},"output":{"idle":13.5,"peak":27}},"version":"DeepSeek-V4-Pro-0813"}},"peakRule":"空闲时段价格为高峰时段价格的一半。北京时间周一至周五（不含中国法定节假日）9:00 - 12:00、14:00 - 18:00 为高峰时段；其余时段，包括周末及中国法定节假日全天均为空闲时段。","aliases":"模型名请使用 `deepseek-flash`。旧模型名 `deepseek-v4-flash`、`deepseek-v4-flash-vision-exp` 仍可调用，但对应模型已下线，请求将由 DeepSeek-V4.1-Flash-1017 模型提供服务，并按 Flash 价格计费。","extras":{"search":{"unit":"每 1,000 次成功请求","price":5,"currency":"CNY"},"fetch":{"unit":"每 1,000 次成功请求","price":5,"currency":"CNY"}},"deduction":"模型调用费用 = token 消耗量 × 模型单价；Search API 与 Fetch API 按上表价格按次计费。对应的费用将直接从充值余额或赠送余额中进行扣减。 当充值余额与赠送余额同时存在时，优先扣减赠送余额。 产品价格可能发生变动，DeepSeek 保留修改价格的权利。请您依据实际用量按需充值，定期查看此页面以获知最新价格信息。","toolFeeRule":"Search 与 Fetch API 按次计费。 计费规则见 网页搜索与抓取。 自北京时间 2026 年 11 月 18 日 12:00 起，调用模型时触发的服务端搜索、网页抓取，其工具调用本身不再计费；工具返回的结果会拼接到模型上下文中参与推理，按模型 Token 用量计费。使用以下接口时会触发服务端搜索：联网工具、Anthropic API 的 `web_search` 工具、Responses API 的 `web_search` 工具。"}};
+      const BUNDLED = {"hash":"04ff0c2dcbb2166402770ca1f335c79bc89bb53378cf9a6a9cf718113cecb616","facts":{"currency":"CNY","models":{"deepseek-flash":{"prices":{"inputCacheHit":{"idle":0.02,"peak":0.04},"inputCacheMiss":{"idle":1,"peak":2},"output":{"idle":4,"peak":8}},"version":"DeepSeek-V4.1-Flash-1214"},"deepseek-v4-pro":{"prices":{"inputCacheHit":{"idle":0.15,"peak":0.3},"inputCacheMiss":{"idle":4.5,"peak":9},"output":{"idle":13.5,"peak":27}},"version":"DeepSeek-V4-Pro-0813"}},"peakRule":"空闲时段价格为高峰时段价格的一半。北京时间周一至周五（不含中国法定节假日）9:00 - 12:00、14:00 - 18:00 为高峰时段；其余时段，包括周末及中国法定节假日全天均为空闲时段。","aliases":"模型名请使用 `deepseek-flash`。该模型现已升级为 DeepSeek-V4.1-Flash-1214，调用方式保持不变。旧模型名 `deepseek-v4-flash`、`deepseek-v4-flash-vision-exp` 仍可调用，但对应模型已下线，请求由 DeepSeek-V4.1-Flash-1214 模型提供服务，并按 Flash 价格计费。","extras":{"search":{"unit":"每 1,000 次成功请求","price":5,"currency":"CNY"},"fetch":{"unit":"每 1,000 次成功请求","price":5,"currency":"CNY"}},"deduction":"模型调用费用 = token 消耗量 × 模型单价；Search API 与 Fetch API 按上表价格按次计费。对应的费用将直接从充值余额或赠送余额中进行扣减。 当充值余额与赠送余额同时存在时，优先扣减赠送余额。 产品价格可能发生变动，DeepSeek 保留修改价格的权利。请您依据实际用量按需充值，定期查看此页面以获知最新价格信息。","toolFeeRule":"Search 与 Fetch API 按次计费。 计费规则见 网页搜索 与 网页抓取。 自北京时间 2026 年 11 月 18 日 12:00 起，调用模型时触发的服务端搜索、网页抓取，其工具调用本身不再计费；工具返回的结果会拼接到模型上下文中参与推理，按模型 Token 用量计费。使用以下接口时会触发服务端搜索：联网工具、Anthropic API 的 `web_search` 工具、Responses API 的 `web_search` 工具。"}};
 
       function formatMoney(value, currency) {
         if (typeof value !== 'number') return String(value);
@@ -1180,10 +1180,18 @@ window.__ModuleLoader__.load({
     const WATCH_STALE_MS = 7 * 24 * 3600 * 1000;
 
     let PRIMITIVES = null;
-    try {
-      PRIMITIVES = require('@deepseek-ai/dsh-client-ui-primitives');
-    } catch {
-      PRIMITIVES = null;
+    // DSH 0.4 exposes the foundation packages as dynamic modules under
+    // `<package>/client`; older releases seed them under the bare package name.
+    for (const specifier of [
+      '@deepseek-ai/dsh-client-ui-primitives/client',
+      '@deepseek-ai/dsh-client-ui-primitives',
+    ]) {
+      try {
+        PRIMITIVES = require(specifier);
+        if (PRIMITIVES) break;
+      } catch {
+        /* try the next specifier, then fall back to the local components */
+      }
     }
 
     function FallbackButton(props) {
@@ -1815,12 +1823,15 @@ window.__ModuleLoader__.load({
           { name: 'shell.overlay', id: 'cny-cost-pricing-watch' },
           withContext(PricingWatchOverlay, ctx),
         ));
-        // Settings → Plugins → "Token pricing" tab.
-        ctx.slots.inject('settings.plugins.tab', () => ctx.slots.register(
+        // Settings → "Token pricing" section. DSH 0.4 retired the old
+        // settings.plugins.tab list under the plugins settings section and
+        // renders plugin pages as settings.section entries; 0.2.x/0.3.x render
+        // top-level settings.section entries too, so one registration covers both.
+        ctx.slots.inject('settings.section', () => ctx.slots.register(
           {
-            name: 'settings.plugins.tab',
+            name: 'settings.section',
             id: 'cny-cost',
-            order: 40,
+            order: 45,
             label: () => watchTabLabel(ctx),
           },
           withContext(PricingWatchSettings, ctx),

@@ -45,6 +45,18 @@ test('the committed pricing mirror is a valid extracted snapshot', () => {
   assert.equal(mirror.facts.extras.fetch.price, 5);
 });
 
+test('the mirror and embedded baseline reflect the 2026-12-14 Flash refresh', () => {
+  assert.equal(mirror.facts.models['deepseek-flash'].version, 'DeepSeek-V4.1-Flash-1214');
+  assert.match(mirror.facts.aliases, /DeepSeek-V4\.1-Flash-1214/);
+  assert.match(mirror.facts.deduction, /Search API 与 Fetch API 按上表价格按次计费/);
+  assert.match(mirror.facts.deduction, /优先扣减赠送余额/);
+  assert.equal(mirror.facts.extras.search.unit, '每 1,000 次成功请求');
+  assert.equal(mirror.facts.extras.fetch.unit, '每 1,000 次成功请求');
+  assert.match(mirror.facts.toolFeeRule, /2026 年 11 月 18 日/);
+  assert.equal(embedded.BUNDLED.hash, mirror.hash);
+  assert.deepEqual(embedded.BUNDLED.facts, mirror.facts);
+});
+
 test('the embedded snapshot is a well-formed baseline', () => {
   assert.match(embedded.BUNDLED.hash, /^[a-f0-9]{64}$/);
   assert.equal(embedded.BUNDLED.facts.currency, 'CNY');
@@ -144,7 +156,31 @@ test('client.js module loads and registers its slots without browser services', 
   assert.deepEqual(registrations.sort(), [
     'conversation.chat.assistant-actions',
     'conversation.composer.dock',
-    'settings.plugins.tab',
+    'settings.section',
     'shell.overlay',
   ]);
+});
+
+test('the client prefers the DSH 0.4 dynamic primitives specifier', () => {
+  const requested = [];
+  let definition = null;
+  const fakeRequire = (spec) => {
+    requested.push(spec);
+    if (spec === 'react' || spec === 'react-dom') return {};
+    if (spec === '@deepseek-ai/dsh-client-ui-primitives/client') {
+      return { Modal: () => 'modal', Button: () => 'button', Switch: () => 'switch', Input: () => 'input', SegmentedControl: () => 'seg', Toast: () => 'toast' };
+    }
+    throw new Error('unexpected require ' + spec);
+  };
+  const load = new Function('window', 'document', 'navigator', 'require', clientSource);
+  load(
+    { __ModuleLoader__: { load: (def) => { definition = def; } }, localStorage: { getItem: () => null, setItem: () => {} } },
+    { head: { appendChild: () => {} }, querySelector: () => null, createElement: () => ({}), addEventListener: () => {}, removeEventListener: () => {} },
+    {},
+    (spec) => (spec === 'react' || spec === 'react-dom' ? {} : {}),
+  );
+  definition.factory(fakeRequire);
+  assert.equal(requested[0], 'react');
+  assert.ok(requested.includes('@deepseek-ai/dsh-client-ui-primitives/client'));
+  assert.ok(!requested.includes('@deepseek-ai/dsh-client-ui-primitives'), 'the old bare specifier is only a fallback');
 });

@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   DEFAULT_HOLIDAYS,
+  DEFAULT_RATE_DATE,
   bucketsOf,
   costNanoOf,
   foldTokenCost,
@@ -49,6 +50,13 @@ function attempt(seq, turn, step, usage, time) {
     time,
     data: { turn, step, stream: [{ type: 'chunk', time, chunk: { type: 'usage', usage } }] },
   };
+}
+
+/** An assistant/attempt whose stream reached its `finish` chunk (DSH 0.4). */
+function finishedAttempt(seq, turn, step, usage, time) {
+  const event = attempt(seq, turn, step, usage, time);
+  event.data.stream.push({ type: 'chunk', time, chunk: { type: 'finish' } });
+  return event;
 }
 
 function usage(input, output, cacheRead = 0, cacheWrite = undefined) {
@@ -126,8 +134,20 @@ test('model aliases and nanoyuan prices match the official table', () => {
   assert.equal(cost, 10.04 * 1e9);
 });
 
+test('snapshot date and official aliases cover the 2026-12-14 Flash refresh', () => {
+  // deepseek-flash is served by DeepSeek-V4.1-Flash-1214 since 2026-12-14.
+  assert.equal(DEFAULT_RATE_DATE, '2026-12-14');
+  const flashPeak = priceFor('deepseek-flash', 'peak', cfg);
+  for (const alias of ['deepseek-flash', 'deepseek-v4-flash', 'deepseek-v4-flash-vision-exp']) {
+    assert.equal(resolveFamily(alias, cfg), 'flash');
+    assert.deepEqual(priceFor(alias, 'peak', cfg), flashPeak, alias + ' uses Flash pricing');
+  }
+  assert.equal(resolveFamily('deepseek-v4-pro', cfg), 'pro');
+  assert.ok(DEFAULT_HOLIDAYS.every((day) => /^2026-\d{2}-\d{2}$/.test(day)));
+});
+
 test('normalizeConfig fills defaults and rejects malformed input', () => {
-  assert.equal(cfg.rateDate, '2026-11-19');
+  assert.equal(cfg.rateDate, '2026-12-14');
   assert.deepEqual(cfg.models, {
     'deepseek-flash': 'flash',
     'deepseek-v4-flash': 'flash',
@@ -190,7 +210,7 @@ test('a settled attempt is priced at its own period and model', () => {
 
   const view = viewTokenCost(state, cfg);
   validateTokenCostView(view);
-  assert.equal(view.rateDate, '2026-11-19');
+  assert.equal(view.rateDate, '2026-12-14');
   assert.equal(view.totals.costNano, 1_812_000);
   assert.equal(view.rates.length, 2);
 });
@@ -227,6 +247,48 @@ test('a retried attempt is billed separately', () => {
   ]);
   assert.deepEqual(state.totals.tokens, { hit: 330, miss: 110, write: 0, out: 220 });
   assert.equal(state.totals.pricedAttempts, 2);
+});
+
+test('a finished assistant/attempt closes the replacement slot (DSH 0.4)', () => {
+  // Without a finish chunk the next sample in the same turn/step replaces.
+  const replacing = foldCost([
+    header(1, 'deepseek-account', 'deepseek-flash', PEAK_TUE),
+    attempt(2, 1, 1, usage(100, 200, 300), PEAK_TUE),
+    attempt(3, 1, 1, usage(10, 20, 30), PEAK_TUE),
+  ]);
+  assert.deepEqual(replacing.totals.tokens, { hit: 30, miss: 10, write: 0, out: 20 });
+  assert.equal(replacing.totals.pricedAttempts, 1);
+
+  // A finish chunk closes the slot, so the next attempt adds to the total.
+  const adding = foldCost([
+    header(1, 'deepseek-account', 'deepseek-flash', PEAK_TUE),
+    finishedAttempt(2, 1, 1, usage(100, 200, 300), PEAK_TUE),
+    attempt(3, 1, 1, usage(10, 20, 30), PEAK_TUE),
+  ]);
+  assert.deepEqual(adding.totals.tokens, { hit: 330, miss: 110, write: 0, out: 220 });
+  assert.equal(adding.totals.pricedAttempts, 2);
+
+  // An identical repeated sample after finish still closes the slot.
+  const repeated = foldCost([
+    header(1, 'deepseek-account', 'deepseek-flash', PEAK_TUE),
+    finishedAttempt(2, 1, 1, usage(100, 200, 300), PEAK_TUE),
+    finishedAttempt(3, 1, 1, usage(100, 200, 300), PEAK_TUE),
+  ]);
+  assert.deepEqual(repeated.totals.tokens, { hit: 600, miss: 200, write: 0, out: 400 });
+  assert.equal(repeated.totals.pricedAttempts, 2);
+});
+
+test('per-turn fold follows the same finish rule', () => {
+  const state = foldTurns([
+    header(1, 'deepseek-account', 'deepseek-flash', PEAK_TUE),
+    finishedAttempt(2, 1, 1, usage(100, 200, 300), PEAK_TUE),
+    attempt(3, 1, 1, usage(10, 20, 30), PEAK_TUE),
+    { type: 'turn/end', seq: 4, time: PEAK_TUE, data: { turn: 1, reason: { kind: 'completed' } } },
+  ]);
+  assert.equal(state.turns.length, 1);
+  assert.deepEqual(state.turns[0].tokens, { hit: 330, miss: 110, write: 0, out: 220 });
+  assert.equal(state.turns[0].attempts, 2);
+  assert.equal(validateTurnCostState(state), state);
 });
 
 test('non-official models count as unpriced and cost nothing', () => {
