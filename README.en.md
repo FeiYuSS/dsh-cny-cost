@@ -1,7 +1,7 @@
 # dsh-cny-cost · live token cost for DeepSeek Harness
 
 [![CI](https://github.com/FeiYuSS/dsh-cny-cost/actions/workflows/ci.yml/badge.svg)](https://github.com/FeiYuSS/dsh-cny-cost/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-blue.svg)](./LICENSE)
 
 A [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) web plugin that turns
 session token usage of **DeepSeek official models** into a **theoretical CNY cost** using the
@@ -198,4 +198,13 @@ the same checks on Node 22 and 24.
 
 ## License
 
-[MIT](./LICENSE)
+[MITNC-1.1 (MIT + No Capture)](./LICENSE), effective from v0.3.0. Copies published
+under v0.1.0 / v0.2.0 remain governed by the MIT license they shipped with; this
+change does not apply retroactively.
+
+> Note: MITNC is a source-available license, not an OSI-approved open-source
+> license. Anyone other than an Excluded Party may use, modify, sell, redistribute
+> and resell this plugin. The exclusion targets entities that train foundation
+> models on public third-party works and then restrict public research or gate
+> frontier models to a vetted few (see Section 2 of the LICENSE). `NC` means
+> No Capture, not NonCommercial.

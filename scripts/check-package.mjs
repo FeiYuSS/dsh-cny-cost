@@ -87,8 +87,11 @@ check('README documents the same GitHub install spec', () => {
 });
 
 check('README and package agree on the license', () => {
-  if (pkg.license !== 'MIT') throw new Error('package license is ' + pkg.license);
-  if (!/\[MIT\]\(\.\/LICENSE\)/.test(readme)) throw new Error('README does not link the MIT license');
+  const license = 'LicenseRef-MITNC-1.1';
+  if (pkg.license !== license) throw new Error('package license is ' + pkg.license + ', expected ' + license);
+  const text = read('LICENSE');
+  if (!text.includes('SPDX-License-Identifier: ' + license)) throw new Error('LICENSE does not carry ' + license);
+  if (!/MITNC-1\.1/.test(readme)) throw new Error('README does not link the MITNC-1.1 license');
 });
 
 check('the pricing mirror snapshot is well formed', () => {

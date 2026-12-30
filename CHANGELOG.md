@@ -10,6 +10,14 @@ and the project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.
 
 ### Changed
 
+- **License changed to [MITNC-1.1](./LICENSE) (MIT + No Capture)**, copyright
+  FeiYuSS. The license text is the upstream v1.1 text verbatim with only the
+  copyright holder substituted. This is a source-available license, not an
+  OSI-approved open-source license: anyone other than an Excluded Party keeps
+  MIT-style rights to use, modify, sell, redistribute and resell the plugin.
+  Copies already published under v0.1.0 / v0.2.0 remain governed by the MIT
+  license they shipped with; the change is not retroactive.
+  `package.json` now declares `LicenseRef-MITNC-1.1`.
 - **DSH 0.4 compatibility.**
   - The pricing-watch settings page moved from the removed
     `settings.plugins.tab` slot (Settings → Built-in plugins) to a

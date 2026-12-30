@@ -3,13 +3,13 @@
 [English](./README.en.md) | 中文
 
 [![CI](https://github.com/FeiYuSS/dsh-cny-cost/actions/workflows/ci.yml/badge.svg)](https://github.com/FeiYuSS/dsh-cny-cost/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![License: MITNC-1.1](https://img.shields.io/badge/license-MITNC--1.1-blue.svg)](./LICENSE)
 
 > **English**: `dsh-cny-cost` is a DeepSeek Harness web plugin that turns the token
 > usage of DeepSeek official models into a theoretical CNY cost using the official
 > peak/off-peak pricing. The cost appears under the composer and at the end of every
 > completed turn, with a per-model, per-period breakdown. Install it from the Plugins
-> page with `github:FeiYuSS/dsh-cny-cost`. MIT licensed.
+> page with `github:FeiYuSS/dsh-cny-cost`. Licensed under MITNC-1.1.
 
 DSH（DeepSeek Harness）Web 插件：在**使用 DeepSeek 官方模型**时，按官方公开定价把会话的
 token 用量换算成**理论人民币成本**，并显示在三处：
@@ -199,4 +199,10 @@ DSH_HOME="$HOME/.dsh" node scripts/verify-against-host.mjs <sessionId>
 
 ## 许可证
 
-[MIT](./LICENSE)
+[MITNC-1.1（MIT + No Capture）](./LICENSE)。自 v0.3.0 起适用；此前已发布的 v0.1.0 / v0.2.0
+副本仍按其发布时的 MIT 许可证授权，不受本次变更追溯影响。
+
+> 说明：MITNC 不是 OSI 认可的开源许可证，而是源码可见许可。除「排除方」外，任何人都可以自由
+> 使用、修改、商用、再分发和转售本插件。排除规则针对的是「拿公开第三方作品训练大模型、却对公众
+> 限制科研/安全研究或只向少数受邀方提供前沿模型」的实体及其关联集团（详见 LICENSE 第 2 条）。
+> `NC` 指 No Capture，不是「非商业」。
